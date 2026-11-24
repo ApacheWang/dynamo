@@ -45,6 +45,22 @@ const (
 	admissionTRTLLMBackend = "trtllm"
 )
 
+type dcdAdmissionTestCase struct {
+	name               string
+	deployment         runtime.Object
+	oldDeployment      runtime.Object
+	oldBeforeUpdate    runtime.Object
+	checkpointOff      bool
+	seedWithoutWebhook bool
+	wantSchemaErr      string
+	wantCELErr         string
+	wantWebhookErrs    []string
+	wantWarnings       []string
+	wantOriginVersion  *string
+	wantPodAnnotations map[string]string
+	wantRoleReplicas   map[string]int32
+}
+
 func TestDynamoComponentDeploymentValidator_Validate(t *testing.T) {
 	const updatedSidecarImage = "runtime:1.6.0"
 	const initialSidecarImage = "runtime:1.5.0"
@@ -61,21 +77,6 @@ func TestDynamoComponentDeploymentValidator_Validate(t *testing.T) {
 		}
 	)
 
-	type dcdAdmissionTestCase struct {
-		name               string
-		deployment         runtime.Object
-		oldDeployment      runtime.Object
-		oldBeforeUpdate    runtime.Object
-		checkpointOff      bool
-		seedWithoutWebhook bool
-		wantSchemaErr      string
-		wantCELErr         string
-		wantWebhookErrs    []string
-		wantWarnings       []string
-		wantOriginVersion  *string
-		wantPodAnnotations map[string]string
-		wantRoleReplicas   map[string]int32
-	}
 	tests := []dcdAdmissionTestCase{
 		{name: "DGD-owned vLLM multi-GPU automatic candidate is admitted without checkpointRef", deployment: betaDCDForAdmission(func(dcd *nvidiacomv1beta1.DynamoComponentDeployment) {
 			enableBetaSnapshotFailover(&dcd.Spec.DynamoComponentDeploymentSharedSpec, "vllm")
@@ -370,16 +371,15 @@ func TestDynamoComponentDeploymentValidator_Validate(t *testing.T) {
 			}),
 		},
 		{
-			name: "v1alpha1 role PodTemplates cannot bypass native sidecar restrictions",
+			name: "v1alpha1 role PodTemplates with a leader runtime are admitted without backendFramework",
 			deployment: alphaDCDForAdmission(func(dcd *nvidiacomv1alpha1.DynamoComponentDeployment) {
-				dcd.Spec.BackendFramework = admissionTRTLLMBackend
+				dcd.Spec.BackendFramework = ""
 				setAlphaExplicitMultinodeRoleTemplates(&dcd.Spec.DynamoComponentDeploymentSharedSpec, 2)
 				dcd.Spec.Roles[0].PodTemplate.Spec.InitContainers = []corev1.Container{{
 					Name: consts.RuntimeContainerName, Image: "runtime:1.5.0",
 					RestartPolicy: k8sptr.To(corev1.ContainerRestartPolicyAlways),
 				}}
 			}),
-			wantWebhookErrs: []string{`spec.multinode: Forbidden: Dynamo sidecar multinode support currently requires backendFramework: sglang or vllm`},
 		},
 		{
 			name: "standalone v1alpha1 canonical lpx component is rejected",
@@ -2071,7 +2071,7 @@ func TestDynamoComponentDeploymentValidator_Validate(t *testing.T) {
 	}
 
 	// DCD admission forwards the backend and enforces complete role templates for each supported backend.
-	for _, backend := range []string{admissionSGLangBackend, admissionVLLMBackend} {
+	for _, backend := range []string{admissionSGLangBackend, admissionVLLMBackend, admissionTRTLLMBackend} {
 		tests = append(tests,
 			dcdAdmissionTestCase{name: backend + " sidecar multinode DCD rejects a component template", deployment: multinodeSidecarDCDForAdmission(t, backend, false, false, false), wantWebhookErrs: []string{`spec.roles: Required value: multinode sidecars require complete leader and worker podTemplates`}},
 			dcdAdmissionTestCase{name: backend + " sidecar multinode DCD accepts complete roles", deployment: multinodeSidecarDCDForAdmission(t, backend, false, true, false)},
@@ -2175,6 +2175,9 @@ func TestDynamoComponentDeploymentValidator_Validate(t *testing.T) {
 			})
 		}
 	}
+
+	t.Log("Add root environment uniqueness, origin selection and ratcheting cases in both APIs")
+	tests = append(tests, environmentDCDAdmissionCases(t)...)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
