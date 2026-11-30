@@ -4,8 +4,10 @@
 pub(crate) mod image_edits;
 mod model;
 pub(crate) mod readiness;
-pub(crate) use model::GenerateEngineSelection;
 pub use model::Model;
+pub(crate) use model::{
+    GenerateEngineSelection, SystemOneExecutionSelection, SystemOneSelectionError,
+};
 
 pub mod kv_source_membership;
 pub use kv_source_membership::{
@@ -22,7 +24,6 @@ pub mod kv_state_agent;
 
 mod model_manager;
 pub(crate) mod router_policy;
-pub(crate) use model_manager::CommittedModelView;
 pub use model_manager::{ModelManager, ModelManagerError, UNKNOWN_METRIC_MODEL};
 
 mod controller;
