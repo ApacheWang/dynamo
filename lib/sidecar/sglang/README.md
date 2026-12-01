@@ -106,7 +106,8 @@ reads each listener's `sglang.kv.v1.KvEvents` gRPC stream when SGLang serves
 one, and otherwise subscribes to the ZMQ endpoints SGLang reports in its
 discovery metadata. When it opens a gRPC stream, it loads the blocks the
 listener's cache holds from the same service's `GetKvSnapshot`, so a sidecar
-that restarts next to a running engine reports them again.
+that restarts next to a running engine reports them again. SGLang serves
+`GetKvSnapshot` only with `"grpc_snapshot": true` in its `--kv-events-config`.
 Restrict pod-network gRPC, HTTP, and ZMQ ports with NetworkPolicy.
 
 Disaggregated serving requires an SGLang image with NIXL/UCX support, RDMA

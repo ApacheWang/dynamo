@@ -161,13 +161,17 @@ async fn open(
             }
             Some(snapshot)
         }
-        Err(status)
-            if matches!(
-                status.code(),
-                tonic::Code::Unimplemented | tonic::Code::FailedPrecondition
-            ) =>
-        {
+        Err(status) if status.code() == tonic::Code::Unimplemented => {
             tracing::info!(dp_rank, %status, "The engine serves no KV snapshot");
+            None
+        }
+        Err(status) if status.code() == tonic::Code::FailedPrecondition => {
+            tracing::warn!(
+                dp_rank,
+                %status,
+                "The engine keeps no KV snapshot, so a restarted sidecar cannot reload its KV \
+                 blocks; set \"grpc_snapshot\": true in the engine's --kv-events-config"
+            );
             None
         }
         Err(status) => {
