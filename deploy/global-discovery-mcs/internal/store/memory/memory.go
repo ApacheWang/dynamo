@@ -8,7 +8,7 @@ package memory
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -221,7 +221,7 @@ func (s *Store) ListClusterSets(ctx context.Context) ([]string, error) {
 		for name := range s.clusterSets {
 			out = append(out, name)
 		}
-		sort.Strings(out)
+		slices.Sort(out)
 		return nil
 	})
 	return out, err

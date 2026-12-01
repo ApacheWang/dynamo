@@ -307,7 +307,9 @@ func (s *Server) gatewayHandler() (http.Handler, error) {
 			return nil, fmt.Errorf("register gateway handler: %w", err)
 		}
 	}
-	return mux, nil
+	// The gateway reads the whole JSON body before the gRPC call applies
+	// MaxMessageBytes, so cap the body at the same size.
+	return http.MaxBytesHandler(mux, int64(s.cfg.MaxMessageBytes)), nil
 }
 
 // gatewayHeader forwards the W3C trace context and x-request-id of REST

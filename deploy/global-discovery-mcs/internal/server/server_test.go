@@ -49,6 +49,7 @@ import (
 	mcsv1 "github.com/ai-dynamo/dynamo/deploy/global-discovery-mcs/api/gen/go/dynamo/mcs/v1"
 	"github.com/ai-dynamo/dynamo/deploy/global-discovery-mcs/internal/auth"
 	"github.com/ai-dynamo/dynamo/deploy/global-discovery-mcs/internal/config"
+	"github.com/ai-dynamo/dynamo/deploy/global-discovery-mcs/internal/store"
 	"github.com/ai-dynamo/dynamo/deploy/global-discovery-mcs/internal/store/memory"
 )
 
@@ -264,6 +265,27 @@ func TestRESTWatchStream(t *testing.T) {
 	assert.Equal(t, "EVENT_TYPE_UPSERT", ev["type"])
 	assert.Equal(t, "green", ev["serviceImport"].(map[string]any)["name"])
 	assert.Equal(t, "EVENT_TYPE_BOOKMARK", next()["type"], "a bookmark every bookmark interval")
+}
+
+// A REST body is capped at MaxMessageBytes, as a gRPC message is.
+func TestRESTBodyLimit(t *testing.T) {
+	cfg := testConfig()
+	cfg.MaxMessageBytes = 1 << 20
+	r := start(t, cfg, AppOptions{})
+	gw := httptest.NewServer(r.app.Server.gateway.Handler)
+	t.Cleanup(gw.Close)
+	url := gw.URL + "/v1/clustersets/prod/clusters/a"
+
+	padded := func(n int) string {
+		return fmt.Sprintf(`{"region":"us-east-1","padding":%q}`, strings.Repeat("x", n))
+	}
+	code, body := doJSON(t, gw.Client(), http.MethodPut, url, padded(cfg.MaxMessageBytes))
+	assert.Equal(t, http.StatusBadRequest, code, body)
+	_, err := r.app.Server.opts.Store.GetCluster(t.Context(), store.ClusterKey{ClusterSet: "prod", Cluster: "a"})
+	require.ErrorIs(t, err, store.ErrNotFound, "an oversized body registers nothing")
+
+	code, body = doJSON(t, gw.Client(), http.MethodPut, url, padded(cfg.MaxMessageBytes/2))
+	assert.Equal(t, http.StatusOK, code, body)
 }
 
 func TestShutdownSequence(t *testing.T) {

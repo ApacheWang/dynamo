@@ -4,14 +4,12 @@
 package registry
 
 import (
-	"regexp"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
-
-var dnsLabel = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 
 // IsDNSLabel reports whether s is an RFC 1123 DNS label: at most 63
 // lowercase letters, digits and dashes, starting and ending with a letter or
 // digit. Clusterset, cluster, namespace and Service names are DNS labels.
 func IsDNSLabel(s string) bool {
-	return len(s) <= 63 && dnsLabel.MatchString(s)
+	return len(validation.IsDNS1123Label(s)) == 0
 }

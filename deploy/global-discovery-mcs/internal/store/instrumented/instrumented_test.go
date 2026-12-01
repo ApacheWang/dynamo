@@ -51,7 +51,7 @@ func TestMetricsAndSpans(t *testing.T) {
 	require.NoError(t, st.PutExport(ctx, store.ExportRecord{Key: ek, Generation: 2}))
 	require.ErrorIs(t, st.PutExport(ctx, store.ExportRecord{Key: ek, Generation: 1}), store.ErrStaleGeneration{})
 	require.NoError(t, st.PutEndpointSet(ctx, store.EndpointSetRecord{Key: ek, Generation: 1}))
-	require.ErrorIs(t, st.PutEndpointSet(ctx, store.EndpointSetRecord{Key: ek, Generation: 2, Endpoints: make([]store.Endpoint, 1001)}), store.ErrTooLarge)
+	require.ErrorIs(t, st.PutEndpointSet(ctx, store.EndpointSetRecord{Key: ek, Generation: 2, Endpoints: make([]store.Endpoint, store.MaxEndpointsPerSet+1)}), store.ErrTooLarge)
 	require.NoError(t, st.DeleteEndpointSet(ctx, ek))
 	require.NoError(t, st.DeleteExport(ctx, ek))
 	_, err = st.ListClusterSets(ctx)
