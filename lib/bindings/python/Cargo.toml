@@ -72,7 +72,7 @@ dynamo-frontend-protocols = { path = "../../frontend-protocols" }
 dynamo-model-card = { path = "../../model-card" }
 dynamo-error = { path = "../../error", features = ["http"] }
 dynamo-mocker = { path = "../../mocker" }
-dynamo-parsers = { version = "=11.0.11" }
+dynamo-parsers = { version = "=11.0.16" }
 dynamo-backend-common = { path = "../../backend-common" }
 dynamo-sidecar-common = { path = "../../sidecar/common" }
 # default-features = false: sidecar defaults (mm-routing, jemalloc) must not reach the wheel.
