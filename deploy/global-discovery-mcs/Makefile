@@ -109,7 +109,7 @@ test-integration: ## Run the DynamoDB store and mcs-admin integration tests agai
 	socket_override="$${TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE:-}"; \
 	case "$${docker_host}" in *colima*) socket_override="$${socket_override:-/var/run/docker.sock}" ;; esac; \
 	echo "DOCKER_HOST=$${docker_host} $(GO) test -race -count=1 -tags=integration $(INTEGRATION_PACKAGES)"; \
-	DOCKER_HOST="$${docker_host}" TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="$${socket_override}" \
+	env DOCKER_HOST="$${docker_host}" $${socket_override:+TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="$${socket_override}"} \
 		$(GO) test -race -count=1 -tags=integration $(INTEGRATION_PACKAGES)
 
 .PHONY: manifests
