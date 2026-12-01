@@ -5,6 +5,7 @@ package storefactory
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -25,7 +26,7 @@ func TestOpen(t *testing.T) {
 	// it needs a region.
 	cfg.Store = config.StoreDynamoDB
 	cfg.Region = ""
-	t.Setenv("AWS_REGION", "")
+	isolateAWSConfig(t)
 	_, err = Open(context.Background(), cfg)
 	assert.ErrorContains(t, err, "no AWS region")
 	cfg.Region = "us-east-1"
@@ -48,4 +49,22 @@ func TestOpen(t *testing.T) {
 	cfg.Store = "test"
 	_, err = Open(context.Background(), cfg)
 	require.NoError(t, err)
+}
+
+// isolateAWSConfig hides every source the AWS SDK reads a region from, so a
+// developer's profile or shared config cannot satisfy the missing region.
+func isolateAWSConfig(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for k, v := range map[string]string{
+		"AWS_REGION":                  "",
+		"AWS_DEFAULT_REGION":          "",
+		"AWS_PROFILE":                 "",
+		"AWS_DEFAULT_PROFILE":         "",
+		"AWS_CONFIG_FILE":             filepath.Join(dir, "config"),
+		"AWS_SHARED_CREDENTIALS_FILE": filepath.Join(dir, "credentials"),
+		"AWS_EC2_METADATA_DISABLED":   "true",
+	} {
+		t.Setenv(k, v)
+	}
 }

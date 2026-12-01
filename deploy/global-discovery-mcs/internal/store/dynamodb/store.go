@@ -397,16 +397,18 @@ func (s *Store) GetCluster(ctx context.Context, k store.ClusterKey) (store.Clust
 	return decodeCluster(it)
 }
 
-// DeleteCluster implements store.ClusterStore. It deletes the registration,
-// then every export and endpoint set of the cluster found by prefix queries.
-// Records the cluster writes while the deletion runs may survive it; running
-// it again removes them.
+// DeleteCluster implements store.ClusterStore. It deletes every export and
+// endpoint set of the cluster found by prefix queries, then the registration
+// and the endpoint partition marker, so a deletion that fails part way
+// leaves the cluster findable and running it again finishes the job. Records
+// the cluster writes while the deletion runs may survive it; running it
+// again removes them.
 func (s *Store) DeleteCluster(ctx context.Context, k store.ClusterKey) error {
 	const op = "DeleteCluster"
 	if err := s.begin(ctx); err != nil {
 		return err
 	}
-	keys := []key{clusterKey(k), endpointMarkKey(k.ClusterSet, k.Cluster)}
+	var keys []key
 	collect := func(it item) error {
 		keys = append(keys, key{pk: it.PK, sk: it.SK})
 		return nil
@@ -419,6 +421,9 @@ func (s *Store) DeleteCluster(ctx context.Context, k store.ClusterKey) error {
 		return err
 	}
 	if err := s.deleteKeys(ctx, op, keys); err != nil {
+		return err
+	}
+	if err := s.deleteKeys(ctx, op, []key{endpointMarkKey(k.ClusterSet, k.Cluster), clusterKey(k)}); err != nil {
 		return err
 	}
 	s.forgetEndpointMark(k)

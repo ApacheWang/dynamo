@@ -119,6 +119,54 @@ func TestWatchSnapshotThenDeltas(t *testing.T) {
 	assert.Equal(t, 1.0, testutilValue(f.metrics.WatchEventsSent.WithLabelValues(metrics.KindServiceImport, "delete")))
 }
 
+func TestWatchAttachesToTrackedClusterSet(t *testing.T) {
+	f := newFixture(t)
+	h := newHub(f, HubOptions{})
+	stop := make(chan struct{})
+	dropped := make(chan struct{})
+	go func() {
+		defer close(dropped)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				f.view.SetDiscovered(nil)
+			}
+		}
+	}()
+	for i := range 200 {
+		ctx, cancel := context.WithCancel(context.Background())
+		attached := make(chan struct{})
+		done := make(chan error, 1)
+		go func() {
+			done <- h.Watch(ctx, "adhoc", ImportFilter{}, "", func(ev WatchEvent) error {
+				if ev.Type == mcsv1.EventType_EVENT_TYPE_SNAPSHOT_END {
+					close(attached)
+				}
+				return nil
+			})
+		}()
+		select {
+		case <-attached:
+		case err := <-done:
+			t.Fatalf("watch %d ended: %v", i, err)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("watch %d sent no snapshot", i)
+		}
+		tracked := f.view.get("adhoc")
+		require.NotNil(t, tracked, "watch %d: a watched clusterset stays tracked", i)
+		tracked.mu.Lock()
+		subs := len(tracked.subs)
+		tracked.mu.Unlock()
+		require.Equal(t, 1, subs, "watch %d: the watcher is on the tracked clusterset", i)
+		cancel()
+		require.ErrorIs(t, <-done, context.Canceled)
+	}
+	close(stop)
+	<-dropped
+}
+
 func TestWatchResume(t *testing.T) {
 	f := newFixture(t)
 	f.view.Replace(baseSnapshot(), t0)

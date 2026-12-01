@@ -198,6 +198,10 @@ func TestAdvertiseEndpointsValue(t *testing.T) {
 	assert.Empty(t, a.String())
 	require.NoError(t, a.Set(` [{"region":"r","grpcUrl":"https://g","primary":true}] `))
 	assert.Equal(t, `[{"region":"r","grpcUrl":"https://g","primary":true}]`, a.String())
+	for _, trailing := range []string{`[] []`, `[]]`, `[] x`, `[]{}`} {
+		assert.ErrorContains(t, a.Set(trailing), "trailing data", trailing)
+	}
+	assert.Equal(t, `[{"region":"r","grpcUrl":"https://g","primary":true}]`, a.String())
 	require.NoError(t, a.Set(""))
 	assert.Nil(t, a)
 	var nilPtr *AdvertiseEndpoints

@@ -143,6 +143,9 @@ func (a *AdvertiseEndpoints) Set(value string) error {
 	if err := dec.Decode(&eps); err != nil {
 		return fmt.Errorf("want a JSON array of {region, grpcUrl, httpUrl, primary}: %w", err)
 	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("want a single JSON array of {region, grpcUrl, httpUrl, primary}, got trailing data")
+	}
 	*a = eps
 	return nil
 }

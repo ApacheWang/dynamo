@@ -235,12 +235,29 @@ func (h *Hub) Watch(ctx context.Context, clusterSet string, f Filter, resume str
 	}
 	defer h.release(kind)
 
+	// SetDiscovered may drop the clusterset between ensure and the attach.
+	// A clusterset with a subscriber is never idle, so once the attached
+	// clusterset is still the tracked one it stays tracked.
 	cs := h.view.ensure(clusterSet)
-	sub := &subscriber{filter: f, limit: h.opts.QueueSize, notify: make(chan struct{}, 1)}
-	cs.mu.Lock()
-	initial, reason := h.start(cs, sub, resume)
-	cs.subs[sub] = struct{}{}
-	cs.mu.Unlock()
+	var (
+		sub     *subscriber
+		initial []WatchEvent
+		reason  string
+	)
+	for {
+		sub = &subscriber{filter: f, limit: h.opts.QueueSize, notify: make(chan struct{}, 1)}
+		cs.mu.Lock()
+		initial, reason = h.start(cs, sub, resume)
+		cs.subs[sub] = struct{}{}
+		cs.mu.Unlock()
+		if h.view.get(clusterSet) == cs {
+			break
+		}
+		cs.mu.Lock()
+		delete(cs.subs, sub)
+		cs.mu.Unlock()
+		cs = h.view.ensure(clusterSet)
+	}
 	defer func() {
 		cs.mu.Lock()
 		delete(cs.subs, sub)
