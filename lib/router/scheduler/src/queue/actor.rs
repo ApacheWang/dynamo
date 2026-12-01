@@ -96,6 +96,7 @@ impl<
         match command {
             AdmissionCommand::Enqueue {
                 request,
+                eligibility_refresh,
                 attempt_tx,
                 block_hashes,
                 prepared,
@@ -115,6 +116,7 @@ impl<
                     block_hashes,
                     prepared,
                     queue_metadata,
+                    eligibility_refresh,
                 );
                 let drain = if cleanup_ready {
                     Drain::Full
@@ -125,8 +127,16 @@ impl<
                 };
                 (drain, Some(CommandReply::Enqueue { ack_tx, lease }))
             }
-            AdmissionCommand::SelectWithoutAdmission { request, resp_tx } => {
-                let result = self.select_without_admission_inner(request, Instant::now());
+            AdmissionCommand::SelectWithoutAdmission {
+                request,
+                eligibility_refresh,
+                resp_tx,
+            } => {
+                let result = self.select_without_admission_inner_with_refresh(
+                    request,
+                    Instant::now(),
+                    eligibility_refresh.as_ref(),
+                );
                 (
                     Drain::full_if(drain_cleanup && self.drain_cleanup()),
                     Some(CommandReply::SelectWithoutAdmission { resp_tx, result }),

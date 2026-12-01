@@ -2561,8 +2561,6 @@ dependencies = [
  "dynamo-router-protocol",
  "dynamo-runtime",
  "dynamo-scheduler",
- "dynamo-slot-tracker",
- "dynamo-worker-selection",
  "futures",
  "hf-hub 0.4.3",
  "object_store 0.12.5",

@@ -34,7 +34,6 @@ pub mod pool_relay;
 pub mod preprocessor;
 pub mod recorder;
 pub mod request_trace;
-mod routing_policy;
 pub mod session_affinity;
 pub mod telemetry;
 pub use dynamo_tokenizers as tokenizers;

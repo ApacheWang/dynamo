@@ -18,6 +18,7 @@ use crate::{
     preprocessor::OpenAIPreprocessor,
     session_affinity::{SessionAffinityMode, create_affinity_coordinator},
 };
+use dynamo_frontend_protocols::request_state::tracker::WORKER_TYPE_DECODE;
 use dynamo_frontend_protocols::types::{
     Annotated,
     openai::{
@@ -214,17 +215,21 @@ pub(crate) async fn build_preprocessed_routing_with_session_affinity_mode(
 
     // LoRA-aware selection lives in the host only for the built-in modes; under
     // KV routing the KV router applies the adapter filter itself.
-    let candidate_policy = (router_mode != RouterMode::KV)
+    let lora = (router_mode != RouterMode::KV)
         .then(|| {
             model_manager
                 .lora_filter_for(&endpoint_id)
-                .map(|filter| (filter, model_manager.lora_load_estimator_for(&endpoint_id)))
+                .zip(model_manager.lora_demand_for(&endpoint_id))
         })
-        .flatten()
-        .map(|(filter, estimator)| {
+        .flatten();
+    if lora.is_some() {
+        model_manager.start_lora_load_feed(router_client.endpoint.clone(), WORKER_TYPE_DECODE);
+    }
+    let lora = lora
+        .map(|(filter, demand)| {
             crate::lora_routing::LoraHostedPolicy::hosted(
                 filter,
-                estimator,
+                demand,
                 router_mode,
                 runtime_configs,
             )
@@ -235,7 +240,7 @@ pub(crate) async fn build_preprocessed_routing_with_session_affinity_mode(
             .kv_router(chooser)
             .load_context(load_context)
             .affinity_coordinator(affinity)
-            .candidate_policy(candidate_policy)
+            .lora_policy(lora)
             .multimodal_cache(embedding_cache_indexer.zip(cache_key_extractor))
             .build()
             .await?,

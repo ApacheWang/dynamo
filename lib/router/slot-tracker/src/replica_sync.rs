@@ -260,7 +260,6 @@ impl<P: SequencePublisher + 'static> ActiveSequencesMultiWorker<P> {
             worker: event_worker,
             data,
             router_id,
-            lora_name,
             origin,
         } = event;
 
@@ -309,7 +308,6 @@ impl<P: SequencePublisher + 'static> ActiveSequencesMultiWorker<P> {
                 let Ok(attempt_id) = self.request_index.try_insert_request(
                     request_id.clone(),
                     event_worker,
-                    lora_name,
                     Some(router_id),
                 ) else {
                     return;

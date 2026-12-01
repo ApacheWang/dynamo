@@ -46,7 +46,10 @@ use crate::{
 use dynamo_frontend_protocols::{
     nvext::{SESSION_AFFINITY_CONTEXT_KEY, SessionAffinityId},
     request_state::tracker::RequestTracker,
-    worker::preprocessor::{AgentContextBuilder, MmRoutingInfo, RoutingHints},
+    worker::{
+        lora::RuntimeLoraHints,
+        preprocessor::{AgentContextBuilder, MmRoutingInfo, RoutingHints},
+    },
 };
 use dynamo_metrics::request::Metrics;
 use dynamo_model_card::local_model::runtime_config::ModelRuntimeConfig;
@@ -143,11 +146,13 @@ async fn builtin_host_constructs_only_declared_capabilities() {
             "test",
             "custom:///opaque",
         )),
-        base_model_name: Some("test".into()),
-        lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
-            "custom:///opaque".into(),
-        )),
-        lora_resolution_version: Some(crate::lora::runtime::RUNTIME_LORA_PROTOCOL_VERSION),
+        runtime_lora: RuntimeLoraHints {
+            base_model_name: Some("test".into()),
+            lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
+                "custom:///opaque".into(),
+            )),
+            lora_resolution_version: Some(crate::lora::runtime::RUNTIME_LORA_PROTOCOL_VERSION),
+        },
         ..Default::default()
     });
     let error = match host.generate(Context::new(runtime_request)).await {
@@ -558,14 +563,14 @@ async fn builtin_lora_keeps_separate_selection_and_cleanup() {
         watch::channel(HashMap::from([(worker_id, runtime_config)]));
     let policy = crate::lora_routing::LoraHostedPolicy::hosted(
         filter,
-        Arc::clone(&estimator),
+        crate::lora::demand::LoraDemand::new(Arc::clone(&estimator)),
         RouterMode::RoundRobin,
         Some(runtime_configs_rx),
     )
     .unwrap();
     let host = RoutingHost::builder(client, RouterMode::RoundRobin)
         .load_context(load_context)
-        .candidate_policy(Some(policy))
+        .lora_policy(Some(policy))
         .dispatch(Arc::clone(&dispatch) as LlmDispatch)
         .build()
         .await
@@ -589,9 +594,12 @@ async fn builtin_lora_keeps_separate_selection_and_cleanup() {
     let mut incomplete_request = request();
     incomplete_request.routing = Some(RoutingHints {
         lora_name: Some("adapter".into()),
-        lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
-            "custom:///opaque".into(),
-        )),
+        runtime_lora: RuntimeLoraHints {
+            lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
+                "custom:///opaque".into(),
+            )),
+            ..Default::default()
+        },
         ..Default::default()
     });
     let incomplete_request: PreprocessedRequest =
@@ -604,16 +612,19 @@ async fn builtin_lora_keeps_separate_selection_and_cleanup() {
     assert_eq!(dispatch.worker_ids.lock().unwrap().len(), 2);
 
     let mut runtime_request = request();
+    let arrivals_before_affinity_rejection = estimator.get_raw_arrival_counts();
     runtime_request.routing = Some(RoutingHints {
         lora_name: Some(crate::lora::runtime::adapter_key(
             "test",
             "custom:///opaque",
         )),
-        base_model_name: Some("test".into()),
-        lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
-            "custom:///opaque".into(),
-        )),
-        lora_resolution_version: Some(crate::lora::runtime::RUNTIME_LORA_PROTOCOL_VERSION),
+        runtime_lora: RuntimeLoraHints {
+            base_model_name: Some("test".into()),
+            lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
+                "custom:///opaque".into(),
+            )),
+            lora_resolution_version: Some(crate::lora::runtime::RUNTIME_LORA_PROTOCOL_VERSION),
+        },
         backend_instance_id: Some(stale_worker),
         ..Default::default()
     });
@@ -626,6 +637,11 @@ async fn builtin_lora_keeps_separate_selection_and_cleanup() {
         &[ErrorType::InvalidArgument],
         &[]
     ));
+    assert_eq!(
+        estimator.get_raw_arrival_counts(),
+        arrivals_before_affinity_rejection
+    );
+    assert!(estimator.get_inflight_counts().is_empty());
     assert_eq!(dispatch.worker_ids.lock().unwrap().len(), 2);
 
     let mut adapter_request = request();
@@ -645,6 +661,41 @@ async fn builtin_lora_keeps_separate_selection_and_cleanup() {
 
     drop(host);
     runtime.shutdown();
+}
+
+#[test]
+fn hosted_lora_rejected_candidates_do_not_record_demand() {
+    let estimator = Arc::new(LoadEstimator::new());
+    let policy = crate::lora_routing::LoraHostedPolicy::hosted(
+        Arc::new(LoraFilter::new(
+            LoraRoutingTable::new(),
+            LoraStateTracker::new(),
+        )),
+        crate::lora::demand::LoraDemand::new(estimator.clone()),
+        RouterMode::RoundRobin,
+        None,
+    )
+    .unwrap();
+    let mut input = request();
+    input.routing_mut().lora_name = Some("adapter".into());
+    for (live, free) in [(Vec::new(), Vec::new()), (vec![1], Vec::new())] {
+        assert!(
+            policy
+                .select(&input, None, &|| live.clone(), &|| free.clone())
+                .is_err()
+        );
+        assert!(estimator.get_raw_arrival_counts().is_empty());
+        assert!(estimator.get_inflight_counts().is_empty());
+    }
+    let accepted = policy
+        .select(&input, None, &|| vec![1], &|| vec![1])
+        .unwrap()
+        .unwrap();
+    assert_eq!(estimator.get_raw_arrival_counts()["adapter"], 1);
+    assert_eq!(estimator.get_inflight_counts()["adapter"], 1);
+    drop(accepted);
+    assert!(estimator.get_inflight_counts().is_empty());
+    assert_eq!(estimator.get_raw_arrival_counts()["adapter"], 1);
 }
 
 #[tokio::test]
@@ -713,7 +764,7 @@ async fn runtime_lora_pin_is_rechecked_after_transport_fallback() {
     ]));
     let policy = crate::lora_routing::LoraHostedPolicy::hosted(
         Arc::new(LoraFilter::new(LoraRoutingTable::new(), tracker)),
-        Arc::new(LoadEstimator::new()),
+        crate::lora::demand::LoraDemand::new(Arc::new(LoadEstimator::new())),
         RouterMode::RoundRobin,
         Some(configs_rx),
     )
@@ -721,11 +772,13 @@ async fn runtime_lora_pin_is_rechecked_after_transport_fallback() {
     let mut input = request();
     input.routing = Some(RoutingHints {
         lora_name: Some(adapter),
-        base_model_name: Some("test".into()),
-        lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
-            "custom:///opaque".into(),
-        )),
-        lora_resolution_version: Some(2),
+        runtime_lora: RuntimeLoraHints {
+            base_model_name: Some("test".into()),
+            lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
+                "custom:///opaque".into(),
+            )),
+            lora_resolution_version: Some(2),
+        },
         allowed_worker_ids: Some(HashSet::from([101, 202])),
         ..Default::default()
     });
@@ -743,7 +796,7 @@ async fn runtime_lora_pin_is_rechecked_after_transport_fallback() {
     let dispatch = Arc::new(CompletedBuiltinDispatch::default());
     let host = RoutingHost::builder(client, RouterMode::RoundRobin)
         .load_context(load_context)
-        .candidate_policy(Some(policy.clone()))
+        .lora_policy(Some(policy.clone()))
         .dispatch(dispatch.clone() as LlmDispatch)
         .build()
         .await
@@ -2557,7 +2610,10 @@ async fn kv_rejects_partial_runtime_metadata_before_dispatch() {
             "test",
             "custom:///opaque",
         )),
-        base_model_name: Some("test".into()),
+        runtime_lora: RuntimeLoraHints {
+            base_model_name: Some("test".into()),
+            ..Default::default()
+        },
         ..Default::default()
     });
     let input: PreprocessedRequest =
@@ -3383,11 +3439,13 @@ async fn runtime_lora_rechecks_worker_metadata_after_queued_selection() {
             "test",
             "custom:///opaque",
         )),
-        base_model_name: Some("test".into()),
-        lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
-            "custom:///opaque".into(),
-        )),
-        lora_resolution_version: Some(2),
+        runtime_lora: RuntimeLoraHints {
+            base_model_name: Some("test".into()),
+            lora_source_uri: Some(crate::lora::runtime::RuntimeLoraSourceUri::new(
+                "custom:///opaque".into(),
+            )),
+            lora_resolution_version: Some(2),
+        },
         ..Default::default()
     });
 

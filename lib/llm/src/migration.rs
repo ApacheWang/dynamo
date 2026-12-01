@@ -587,7 +587,7 @@ where
             }
             retries_left = 0;
         }
-        if !crate::routing_policy::execution_requirements(&preprocessed_request).allows_replay {
+        if !crate::lora_routing::allows_replay(&preprocessed_request) {
             retries_left = 0;
             preprocessed_request.migration_state = None;
         }
@@ -2351,7 +2351,10 @@ mod tests {
         let mut request = create_mock_request(1);
         request.routing = Some(RoutingHints {
             lora_name: Some("dyn-lora-0123456789abcdef0123456789abcdef".to_string()),
-            lora_resolution_version: Some(crate::lora::runtime::RUNTIME_LORA_PROTOCOL_VERSION),
+            runtime_lora: dynamo_frontend_protocols::worker::lora::RuntimeLoraHints {
+                lora_resolution_version: Some(crate::lora::runtime::RUNTIME_LORA_PROTOCOL_VERSION),
+                ..Default::default()
+            },
             ..Default::default()
         });
         let context = Arc::new(Controller::new(context_id));
