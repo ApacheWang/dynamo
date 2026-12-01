@@ -131,7 +131,8 @@ the race but does not close it. A controller that returns between that read
 and the delete gets `NOT_FOUND` on its next heartbeat, registers again and
 resends its exports. Consensus-backed retirement (a registration id in the
 export and endpoint keys, membership in a strongly consistent table) is a
-follow-up to the storage layout.
+follow-up to the storage layout, tracked in
+[#19793](https://github.com/ai-dynamo/dynamo/issues/19793).
 
 ## Readiness and failures
 
