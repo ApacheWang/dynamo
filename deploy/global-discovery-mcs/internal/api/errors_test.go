@@ -10,6 +10,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -31,11 +34,20 @@ func TestStoreErrorMapping(t *testing.T) {
 		{store.ErrStaleGeneration{Current: 3}, codes.FailedPrecondition, mcsapi.ReasonStaleGeneration},
 		{errors.New("boom"), codes.Internal, mcsapi.ReasonInternal},
 	}
+	core, logs := observer.New(zap.ErrorLevel)
+	s := New(Options{Logger: zap.New(core)})
 	for _, tc := range cases {
-		requireError(t, storeError(tc.err, "op"), tc.code, tc.reason)
+		requireError(t, s.storeError(tc.err, "op"), tc.code, tc.reason)
 	}
-	assert.Equal(t, codes.Canceled, status.Code(storeError(context.Canceled, "op")))
-	assert.Equal(t, codes.DeadlineExceeded, status.Code(storeError(context.DeadlineExceeded, "op")))
+	assert.Equal(t, codes.Canceled, status.Code(s.storeError(context.Canceled, "op")))
+	assert.Equal(t, codes.DeadlineExceeded, status.Code(s.storeError(context.DeadlineExceeded, "op")))
+
+	// An unmapped error reaches the log, not the caller.
+	err := s.storeError(errors.New("ValidationException: attribute pk"), "put export")
+	assert.Equal(t, "put export: internal store error", status.Convert(err).Message())
+	entries := logs.FilterMessage("store operation failed").All()
+	require.Len(t, entries, 2, "boom and the ValidationException")
+	assert.Equal(t, "ValidationException: attribute pk", entries[1].ContextMap()["error"])
 }
 
 func TestWatchErrorMapping(t *testing.T) {

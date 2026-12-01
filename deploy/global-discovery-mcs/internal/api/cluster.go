@@ -54,7 +54,7 @@ func (s *Server) RegisterCluster(ctx context.Context, req *mcsv1.RegisterCluster
 		Lease:        store.Lease{TTL: ttl},
 	}, now)
 	if err != nil {
-		return nil, storeError(err, "register cluster")
+		return nil, s.storeError(err, "register cluster")
 	}
 	s.view.ApplyCluster(rec)
 	s.log.Info("cluster registered", zap.String("clusterset", key.ClusterSet), zap.String("cluster", key.Cluster),
@@ -81,7 +81,7 @@ func (s *Server) HeartbeatCluster(ctx context.Context, req *mcsv1.HeartbeatClust
 	case errors.Is(err, store.ErrNotFound):
 		return nil, clusterNotRegistered(codes.NotFound, key)
 	case err != nil:
-		return nil, storeError(err, "heartbeat cluster")
+		return nil, s.storeError(err, "heartbeat cluster")
 	}
 	s.view.ApplyCluster(rec)
 	return &mcsv1.HeartbeatClusterResponse{
@@ -98,7 +98,7 @@ func (s *Server) DeregisterCluster(ctx context.Context, req *mcsv1.DeregisterClu
 		return nil, err
 	}
 	if err := s.store.DeleteCluster(ctx, key); err != nil {
-		return nil, storeError(err, "deregister cluster")
+		return nil, s.storeError(err, "deregister cluster")
 	}
 	s.view.ApplyClusterDelete(key)
 	s.log.Info("cluster deregistered", zap.String("clusterset", key.ClusterSet), zap.String("cluster", key.Cluster))

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"go.uber.org/zap"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -70,8 +71,10 @@ func notFound(format string, args ...any) error {
 	return apiError(codes.NotFound, mcsapi.ReasonNotFound, fmt.Sprintf(format, args...), nil)
 }
 
-// storeError maps a store error that the caller did not handle itself.
-func storeError(err error, op string) error {
+// storeError maps a store error that the caller did not handle itself. An
+// unmapped error is logged and returned without its text, which can name
+// table attributes and SDK request details.
+func (s *Server) storeError(err error, op string) error {
 	var stale store.ErrStaleGeneration
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -87,7 +90,8 @@ func storeError(err error, op string) error {
 	case errors.As(err, &stale):
 		return staleGeneration(op, 0, stale.Current)
 	}
-	return apiError(codes.Internal, mcsapi.ReasonInternal, op+": "+err.Error(), nil)
+	s.log.Error("store operation failed", zap.String("op", op), zap.Error(err))
+	return apiError(codes.Internal, mcsapi.ReasonInternal, op+": internal store error", nil)
 }
 
 // watchError maps the error that ended a watch.

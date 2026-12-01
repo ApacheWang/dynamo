@@ -87,7 +87,7 @@ func (s *Server) PutServiceExport(ctx context.Context, req *mcsv1.PutServiceExpo
 		return nil, staleGeneration("export", rec.Generation, cur)
 	}
 	if err != nil {
-		return nil, storeError(err, "put export")
+		return nil, s.storeError(err, "put export")
 	}
 	s.view.ApplyExport(rec)
 	s.log.Debug("export stored", zap.String("clusterset", key.ClusterSet), zap.String("cluster", key.Cluster),
@@ -104,7 +104,7 @@ func (s *Server) DeleteServiceExport(ctx context.Context, req *mcsv1.DeleteServi
 		return nil, err
 	}
 	if err := s.store.DeleteExport(ctx, key); err != nil {
-		return nil, storeError(err, "delete export")
+		return nil, s.storeError(err, "delete export")
 	}
 	s.view.ApplyExportDelete(key)
 	s.log.Debug("export deleted", zap.String("clusterset", key.ClusterSet), zap.String("cluster", key.Cluster),
@@ -173,7 +173,7 @@ func (s *Server) ReplaceEndpoints(ctx context.Context, req *mcsv1.ReplaceEndpoin
 		return nil, staleGeneration("endpoint set", rec.Generation, cur)
 	}
 	if err != nil {
-		return nil, storeError(err, "replace endpoints")
+		return nil, s.storeError(err, "replace endpoints")
 	}
 	s.view.ApplyEndpointSet(rec)
 	return &mcsv1.ReplaceEndpointsResponse{

@@ -104,7 +104,7 @@ func (s *Server) requireCluster(ctx context.Context, key store.ClusterKey) error
 	case errors.Is(err, store.ErrNotFound):
 		return clusterNotRegistered(codes.FailedPrecondition, key)
 	case err != nil:
-		return storeError(err, "get cluster")
+		return s.storeError(err, "get cluster")
 	}
 	return nil
 }
