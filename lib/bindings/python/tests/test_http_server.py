@@ -391,11 +391,11 @@ async def test_chat_completion_success(http_server):
 
 
 HTTP_ERROR_CASES = (
-    (MSG_CONTAINS_ERROR, 400, "Bad Request", "Bad Request"),
+    (MSG_CONTAINS_ERROR, 400, "Invalid request", "Bad Request"),
     (
         MSG_CONTAINS_STATUS_ERROR,
         415,
-        "Unsupported Media Type",
+        "Unsupported media type",
         "Unsupported Media Type",
     ),
     (
@@ -425,7 +425,7 @@ HTTP_ERROR_CASES = (
     (
         MSG_CONTAINS_ROUTED_ERROR,
         503,
-        "Internal server error",
+        "Service temporarily unavailable",
         "Service Unavailable",
     ),
 )
@@ -439,21 +439,22 @@ HTTP_ERROR_CASES = (
 async def test_runtime_http_error_public_symbols(http_server, streaming):
     base_url, model_name = http_server
     cases = (
-        (404, "lora_not_found", "lora_not_found"),
-        (422, "invalid_lora_adapter", "invalid_lora_adapter"),
-        (500, "lora_plugin_error", "lora_plugin_error"),
-        (503, "lora_resolver_unavailable", "lora_resolver_unavailable"),
-        (400, "lora_not_found", "Bad Request"),
+        (404, "lora_not_found", 404, "lora_not_found"),
+        (422, "invalid_lora_adapter", 400, "invalid_lora_adapter"),
+        (500, "lora_plugin_error", 500, "lora_plugin_error"),
+        (503, "lora_resolver_unavailable", 503, "lora_resolver_unavailable"),
+        (400, "lora_not_found", 400, "Invalid request"),
         (
             503,
             "lora_resolver_unavailable token=secret",
-            "Internal server error",
+            503,
+            "Service temporarily unavailable",
         ),
     )
     async with aiohttp.ClientSession(
         timeout=aiohttp.ClientTimeout(total=10)
     ) as session:
-        for status, message, expected in cases:
+        for status, message, expected_status, expected in cases:
             data = {
                 "model": model_name,
                 "messages": [
@@ -467,8 +468,9 @@ async def test_runtime_http_error_public_symbols(http_server, streaming):
             async with session.post(
                 f"{base_url}/v1/chat/completions", json=data
             ) as response:
-                assert response.status == status
+                assert response.status == expected_status
                 body = await response.json()
+                assert body["code"] == expected_status
                 assert body["message"] == expected
                 assert "secret" not in json.dumps(body)
 
@@ -755,7 +757,7 @@ async def test_streaming_chat_completion_http_error_waits_for_first_item(http_se
         async with session.post(url, json=data) as response:
             assert response.status == 400
             assert await response.json() == expected_error_body(
-                400, "Bad Request", "Bad Request"
+                400, "Invalid request", "Bad Request"
             )
 
 
