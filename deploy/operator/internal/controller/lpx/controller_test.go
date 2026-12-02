@@ -1622,13 +1622,12 @@ func TestLPXNativeMinimumValidatedBeforePublishingPCS(t *testing.T) {
 			t.Log("Apply the existing replica bound before creating any Grove workload")
 			_, reconcileErr := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(child)})
 			pcs, err := getPodCliqueSet(t.Context(), r.Client, child)
-			require.NoError(t, err)
 			if tc.minimum > 2496 {
 				require.ErrorContains(t, reconcileErr, "between 0 and 2496")
-				require.Nil(t, pcs)
+				require.True(t, apierrors.IsNotFound(err), "no PodCliqueSet: %v", err)
 			} else {
 				require.NoError(t, reconcileErr)
-				require.NotNil(t, pcs)
+				require.NoError(t, err)
 				require.True(t, metav1.IsControlledBy(pcs, child))
 				require.Equal(t, new(tc.minimum), pcs.Spec.Template.PodCliqueScalingGroupConfigs[0].Replicas)
 			}

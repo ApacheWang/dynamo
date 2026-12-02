@@ -5,6 +5,7 @@ package lpx
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	v1alpha1 "github.com/ai-dynamo/dynamo/deploy/operator/api/v1alpha1"
@@ -15,12 +16,16 @@ import (
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
-// getDynamoGraphDeployment returns the DGD that controls deployment, from a cached
-// reader. reader and deployment must be non-nil. A missing DGD is the NotFound
-// error of the reader.
+// errInputNotDelivered reports a DynamoGraphDeployment that exists and is not the
+// source of the current input of its LPXGraphDeployment.
+var errInputNotDelivered = errors.New("the DynamoGraphDeployment has not delivered the input of the LPXGraphDeployment")
+
+// getDynamoGraphDeployment returns the DGD that delivered the input of deployment,
+// from a cached reader. reader and deployment must be non-nil. A missing DGD is the
+// NotFound error of the reader. A DGD that is in deletion, no longer selects LPX,
+// or has a different input revision is errInputNotDelivered.
 func getDynamoGraphDeployment(ctx context.Context, reader client.Reader, deployment *v1alpha1.LPXGraphDeployment) (*v1beta1.DynamoGraphDeployment, error) {
 	owner := metav1.GetControllerOf(deployment)
 	if owner == nil || owner.APIVersion != v1beta1.GroupVersion.String() || owner.Kind != v1beta1.DynamoGraphDeploymentGVK.Kind {
@@ -35,37 +40,33 @@ func getDynamoGraphDeployment(ctx context.Context, reader client.Reader, deploym
 		return nil, fmt.Errorf("DynamoGraphDeployment %q no longer has the referenced UID", owner.Name)
 	}
 
-	return dgd, nil
-}
-
-// hasDeliveredInput reports whether dgd is an active LPX source whose input
-// revision deployment has. dgd and deployment must be non-nil.
-func hasDeliveredInput(ctx context.Context, dgd *v1beta1.DynamoGraphDeployment, deployment *v1alpha1.LPXGraphDeployment) (bool, error) {
 	// Only an active LPX source authorizes publication; owner GC handles deletion.
-	if !dgd.DeletionTimestamp.IsZero() || !dgd.HasLPXComponent() {
-		return false, nil
+	if !dgd.DeletionTimestamp.IsZero() {
+		return nil, fmt.Errorf("DynamoGraphDeployment %q is in deletion: %w", dgd.Name, errInputNotDelivered)
+	}
+	if !dgd.HasLPXComponent() {
+		return nil, fmt.Errorf("DynamoGraphDeployment %q has no LPX component: %w", dgd.Name, errInputNotDelivered)
 	}
 
 	restartToken := dynamo.LPXRestartToken(dgd, deployment.Annotations[dynamo.LPXRestartAnnotation])
 	revision, err := dynamo.LPXInputRevision(dgd, restartToken)
 	if err != nil {
-		return false, fmt.Errorf("compute DynamoGraphDeployment input revision: %w", err)
+		return nil, fmt.Errorf("compute DynamoGraphDeployment input revision: %w", err)
 	}
-
 	if deployment.Spec.InputRevision != revision {
-		log.FromContext(ctx).V(4).Info("LPXDynamoGraphDeployment is outdated", "expectedRevision", revision, "inputRevision", deployment.Spec.InputRevision)
-		return false, nil
+		return nil, fmt.Errorf("DynamoGraphDeployment %q has input revision %q and the LPXGraphDeployment has %q: %w",
+			dgd.Name, revision, deployment.Spec.InputRevision, errInputNotDelivered)
 	}
 
-	return true, nil
+	return dgd, nil
 }
 
-// getPodCliqueSet returns the deployment's owned PCS, or nil when absent.
-// reader and deployment must be non-nil; reader must use the cache.
+// getPodCliqueSet returns the deployment's owned PCS. A missing PCS is the NotFound
+// error of the reader. reader and deployment must be non-nil; reader must use the cache.
 func getPodCliqueSet(ctx context.Context, reader client.Reader, deployment *v1alpha1.LPXGraphDeployment) (*grovev1alpha1.PodCliqueSet, error) {
 	pcs := &grovev1alpha1.PodCliqueSet{}
 	if err := reader.Get(ctx, client.ObjectKey{Namespace: deployment.Namespace, Name: dynamo.PCSNameForLPX(deployment)}, pcs); err != nil {
-		return nil, client.IgnoreNotFound(err)
+		return nil, fmt.Errorf("get PodCliqueSet for LPXGraphDeployment: %w", err)
 	}
 
 	if !metav1.IsControlledBy(pcs, deployment) {

@@ -147,21 +147,19 @@ func (r *graphReconciler) Reconcile(ctx context.Context, req ctrl.Request) (resu
 	// DGD identity and input revision are checked before any workload writes.
 	// A cache miss or delayed handoff is not cleanup authority; owner GC handles deletion.
 	dgd, err := getDynamoGraphDeployment(ctx, r.Client, deployment)
-	delivered := false
-	if err == nil {
-		delivered, err = hasDeliveredInput(ctx, dgd, deployment)
-	}
-	if client.IgnoreNotFound(err) != nil {
-		return ctrl.Result{}, err
-	}
-	if !delivered {
+	if apierrors.IsNotFound(err) || errors.Is(err, errInputNotDelivered) {
+		log.FromContext(ctx).V(4).Info("Waiting for the matching DynamoGraphDeployment", "reason", err.Error())
 		setReadyCondition(deployment, v1beta1.DGDStatePending, "Waiting for the matching DynamoGraphDeployment")
 		return ctrl.Result{}, nil
 	}
-
-	// Resolve the owned Grove hierarchy from one cache observation.
-	pcs, err := getPodCliqueSet(ctx, r.Client, deployment)
 	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// Resolve the owned Grove hierarchy from one cache observation. A PCS that does
+	// not exist stays nil, and the workload step creates it.
+	pcs, err := getPodCliqueSet(ctx, r.Client, deployment)
+	if client.IgnoreNotFound(err) != nil {
 		return ctrl.Result{}, err
 	}
 
