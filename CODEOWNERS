@@ -521,7 +521,6 @@ requirements.txt                                                                
 /.github/workflows/xpu-ci.yaml                                                                          @ai-dynamo/dynamo-xpu-codeowners
 /deploy/operator/internal/gms/                                                                          @ai-dynamo/dynamo-gms-codeowners
 /lib/llm/src/entrypoint/input/                                                                          @ai-dynamo/dynamo-frontend-codeowners
-/lib/llm/src/routing_policy.rs                                                                          @ai-dynamo/dynamo-router-codeowners
 /lib/llm/src/scheduler_load.rs                                                                          @ai-dynamo/dynamo-router-codeowners
 /lib/state-sync/src/metrics.rs                                                                          @ai-dynamo/dynamo-router-codeowners
 /tests/fault_tolerance/deploy/                                                                          @ai-dynamo/dynamo-fault-tolerance-codeowners

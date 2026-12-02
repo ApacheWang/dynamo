@@ -78,7 +78,6 @@ areas:
   - lib/router/worker-selection/
   - lib/llm/src/kv_router.rs
   - lib/llm/src/kv_router/
-  - lib/llm/src/routing_policy.rs
   - lib/llm/src/scheduler_load.rs
   - lib/state-sync/src/indexer/
   - lib/state-sync/src/sequence.rs
