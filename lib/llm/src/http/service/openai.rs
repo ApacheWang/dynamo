@@ -3836,9 +3836,7 @@ fn backend_error_response(backend_error: BackendErrorInfo, record_failure: bool)
             && status.is_client_error()
             && status != StatusCode::BAD_REQUEST
             && status.as_u16() != 499
-            && error.public_message().is_none_or(|message| {
-                crate::lora::runtime::public_error_code(status.as_u16(), message).is_none()
-            });
+            && error.public_message().is_none();
         if is_classified
             && !legacy_client_status
             && let Some(response) =
@@ -9154,30 +9152,33 @@ mod tests {
     }
 
     #[test]
-    fn public_details_do_not_override_legacy_backend_status() {
-        let error = DynamoError::builder()
-            .class(ErrorClass::InvalidRequest)
-            .diagnostic(
-                serde_json::json!({"code": 415, "message": "private token=secret"}).to_string(),
-            )
-            .public_message("safe but incompatible status")
-            .build();
-        let event = Annotated::<serde_json::Value> {
-            data: None,
-            id: None,
-            event: Some("error".to_string()),
-            comment: None,
-            error: Some(error),
-        };
-        let response =
-            backend_error_response(extract_backend_error_if_present(&event).unwrap(), false);
-        assert_eq!(response.0, StatusCode::UNSUPPORTED_MEDIA_TYPE);
-        assert_eq!(response.1.message, "Unsupported Media Type");
-        assert!(
-            !serde_json::to_string(&response.1.0)
-                .unwrap()
-                .contains("secret")
-        );
+    fn public_message_keeps_semantic_status_over_legacy_envelope() {
+        for status in [415, 422] {
+            let error = DynamoError::builder()
+                .class(ErrorClass::InvalidRequest)
+                .diagnostic(
+                    serde_json::json!({"code": status, "message": "private token=secret"})
+                        .to_string(),
+                )
+                .public_message("Invalid input")
+                .build();
+            let event = Annotated::<serde_json::Value> {
+                data: None,
+                id: None,
+                event: Some("error".to_string()),
+                comment: None,
+                error: Some(error),
+            };
+            let response =
+                backend_error_response(extract_backend_error_if_present(&event).unwrap(), false);
+            assert_eq!(response.0, StatusCode::BAD_REQUEST);
+            assert_eq!(response.1.message, "Invalid input");
+            assert!(
+                !serde_json::to_string(&response.1.0)
+                    .unwrap()
+                    .contains("secret")
+            );
+        }
     }
 
     #[test]

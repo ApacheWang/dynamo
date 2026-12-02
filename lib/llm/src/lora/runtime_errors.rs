@@ -92,7 +92,11 @@ pub(crate) fn project_error(error: &DynamoError) -> DynamoError {
 }
 
 pub(crate) fn project_backend_output(response: &mut Annotated<BackendOutput>) {
-    let legacy = response.comment.as_deref().and_then(legacy_comment);
+    let legacy = if matches!(response.event.as_deref(), None | Some("error")) {
+        response.comment.as_deref().and_then(legacy_comment)
+    } else {
+        None
+    };
     if response.is_error()
         || response.error.is_some()
         || legacy.is_some()
@@ -140,6 +144,31 @@ mod tests {
     use dynamo_runtime::error::{ErrorClass, ErrorReason, PublicDetails, RetryHint};
 
     const SECRET: &str = "wandb-artifact:///team/private?token=secret";
+
+    #[test]
+    fn runtime_progress_annotations_do_not_become_errors() {
+        let progress = Annotated::from_annotation(
+            "event.x",
+            &serde_json::json!({"code": 500, "message": "progress"}),
+        )
+        .unwrap();
+        let success = Annotated::from_data(
+            serde_json::from_value::<BackendOutput>(serde_json::json!({
+                "token_ids": [], "tokens": [], "text": "ok", "cum_log_probs": null,
+                "log_probs": null, "top_logprobs": null, "finish_reason": "stop", "index": 0
+            }))
+            .unwrap(),
+        );
+        let mut frames = [progress, success];
+        let original = serde_json::to_value(&frames).unwrap();
+
+        for frame in &mut frames {
+            project_backend_output(frame);
+        }
+
+        assert_eq!(serde_json::to_value(&frames).unwrap(), original);
+        assert!(frames.into_iter().all(|frame| frame.into_data().is_ok()));
+    }
 
     #[test]
     fn runtime_error_projection_preserves_identity_without_private_context() {
