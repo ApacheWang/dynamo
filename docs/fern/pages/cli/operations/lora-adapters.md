@@ -58,6 +58,9 @@ The frontend accepts `<base-model>|<opaque-source>` or a bare opaque source when
 
 Runtime streaming waits for the first data or error event before committing success. Only the first 16 leading annotations are buffered; overflow loading annotations are dropped without failing the request or committing early. `DYN_LORA_RESOLVE_TIMEOUT_SECONDS` bounds worker resolution, not the full engine load and first-token path. Configure client and ingress deadlines for that complete cold path. The optional `DYN_HTTP_BACKEND_STREAM_TIMEOUT_SECS` also arms the transport inactivity timer from dispatch, including the wait for the first response item during resolution and loading. Its expiry produces a response timeout and quarantines the worker; size it above the longest expected silent cold-load gap. The HTTP body monitor uses the same setting after preflight. The frontend warns when this timer is configured alongside runtime loading. Existing worker fault handling is unchanged, so resolver errors classified as deadline/response timeouts can also quarantine the worker. Do not assume progress annotations extend deadlines.
 
+> [!WARNING]
+> Frontend redaction does not guarantee source-free worker logs. The Python worker framework prints uncaught exception messages and chained causes to stderr; provider and engine logs are independently controlled. Keep sources and credentials out of those messages and local cache-path names, and restrict access to worker logs. Review plugin and engine error handling separately from frontend redaction.
+
 ## Serve a LoRA Adapter
 
 The following Kubernetes and local workflows use vLLM. For the aggregated SGLang workflow, see [Serve a LoRA Adapter with SGLang](#serve-a-lora-adapter-with-sglang).
