@@ -3221,6 +3221,78 @@ func resolveLPXTestWorkload(t *testing.T, registry lpx.ModelRegistry, ctx contex
 	return fixture
 }
 
+func TestLPXGraphDeploymentWaitsForItsDynamoGraphDeployment(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// change edits the stored DGD and child before the pass.
+		change  func(t *testing.T, r *graphReconciler, child *v1alpha1.LPXGraphDeployment, dgd *v1beta1.DynamoGraphDeployment)
+		wantErr string
+	}{
+		{
+			name: "a DGD that the cache does not have",
+			change: func(t *testing.T, r *graphReconciler, _ *v1alpha1.LPXGraphDeployment, dgd *v1beta1.DynamoGraphDeployment) {
+				require.NoError(t, r.Delete(t.Context(), dgd))
+			},
+		},
+		{
+			name: "a DGD in deletion",
+			change: func(t *testing.T, r *graphReconciler, _ *v1alpha1.LPXGraphDeployment, dgd *v1beta1.DynamoGraphDeployment) {
+				dgd.Finalizers = []string{"example.com/hold"}
+				require.NoError(t, r.Update(t.Context(), dgd))
+				require.NoError(t, r.Delete(t.Context(), dgd))
+			},
+		},
+		{
+			name: "a DGD with an input revision that the child does not have",
+			change: func(t *testing.T, r *graphReconciler, child *v1alpha1.LPXGraphDeployment, _ *v1beta1.DynamoGraphDeployment) {
+				child.Spec.InputRevision = "earlier"
+				require.NoError(t, r.Update(t.Context(), child))
+			},
+		},
+		{
+			name: "a DGD of the same name with a different UID is an error",
+			change: func(t *testing.T, r *graphReconciler, _ *v1alpha1.LPXGraphDeployment, dgd *v1beta1.DynamoGraphDeployment) {
+				require.NoError(t, r.Delete(t.Context(), dgd))
+				replacement := dgd.DeepCopy()
+				replacement.UID, replacement.ResourceVersion = "replacement", ""
+				require.NoError(t, r.Create(t.Context(), replacement))
+			},
+			wantErr: "no longer has the referenced UID",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+
+			t.Log("Given an LPXGraphDeployment and this state of its DynamoGraphDeployment")
+			child, dgd, registry := newLPXTestDGD(t, lpx.PipelineSingle)
+			r, _ := newPreparedLPXTestReconciler(t, registry, ctx, child, dgd)
+			require.NoError(t, r.Get(ctx, client.ObjectKeyFromObject(dgd), dgd))
+			require.NoError(t, r.Get(ctx, client.ObjectKeyFromObject(child), child))
+			tc.change(t, r, child, dgd)
+
+			t.Log("When the controller reconciles")
+			result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(child)})
+
+			t.Log("Then it writes no workload, and it waits or reports the error")
+			require.NoError(t, r.Get(ctx, client.ObjectKeyFromObject(child), child))
+			ready := meta.FindStatusCondition(child.Status.Conditions, v1alpha1.LPXReadyCondition)
+			require.NotNil(t, ready)
+			if tc.wantErr == "" {
+				require.NoError(t, err)
+				require.Zero(t, result)
+				require.Equal(t, v1alpha1.LPXReadyReasonPending, ready.Reason)
+				require.Equal(t, "Waiting for the matching DynamoGraphDeployment", ready.Message)
+			} else {
+				require.ErrorContains(t, err, tc.wantErr)
+				require.Equal(t, v1alpha1.LPXReadyReasonFailed, ready.Reason)
+			}
+			sets := &grovev1alpha1.PodCliqueSetList{}
+			require.NoError(t, r.List(ctx, sets))
+			require.Empty(t, sets.Items)
+		})
+	}
+}
+
 func newPreparedLPXTestReconciler(
 	t *testing.T,
 	registry lpx.ModelRegistry,

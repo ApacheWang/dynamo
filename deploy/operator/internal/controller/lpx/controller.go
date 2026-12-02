@@ -145,13 +145,16 @@ func (r *graphReconciler) Reconcile(ctx context.Context, req ctrl.Request) (resu
 	}
 
 	// DGD identity and input revision are checked before any workload writes.
+	// A cache miss or delayed handoff is not cleanup authority; owner GC handles deletion.
 	dgd, err := getDynamoGraphDeployment(ctx, r.Client, deployment)
-	if err != nil {
+	delivered := false
+	if err == nil {
+		delivered, err = hasDeliveredInput(ctx, dgd, deployment)
+	}
+	if client.IgnoreNotFound(err) != nil {
 		return ctrl.Result{}, err
 	}
-
-	// A cache miss or delayed handoff is not cleanup authority; owner GC handles deletion.
-	if dgd == nil {
+	if !delivered {
 		setReadyCondition(deployment, v1beta1.DGDStatePending, "Waiting for the matching DynamoGraphDeployment")
 		return ctrl.Result{}, nil
 	}

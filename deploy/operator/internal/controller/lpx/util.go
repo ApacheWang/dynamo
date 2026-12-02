@@ -13,18 +13,15 @@ import (
 	grovecommon "github.com/ai-dynamo/grove/operator/api/common"
 	grovev1alpha1 "github.com/ai-dynamo/grove/operator/api/core/v1alpha1"
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
-// getDynamoGraphDeployment validates the child's DGD using a cached reader.
-// reader and deployment must be non-nil. A nil result means the DGD is missing,
-// deleting, no longer selects LPX, or has not delivered its revision.
+// getDynamoGraphDeployment returns the DGD that controls deployment, from a cached
+// reader. reader and deployment must be non-nil. A missing DGD is the NotFound
+// error of the reader.
 func getDynamoGraphDeployment(ctx context.Context, reader client.Reader, deployment *v1alpha1.LPXGraphDeployment) (*v1beta1.DynamoGraphDeployment, error) {
-	logger := log.FromContext(ctx)
-
 	owner := metav1.GetControllerOf(deployment)
 	if owner == nil || owner.APIVersion != v1beta1.GroupVersion.String() || owner.Kind != v1beta1.DynamoGraphDeploymentGVK.Kind {
 		return nil, fmt.Errorf("LPXGraphDeployment requires a DynamoGraphDeployment controller owner")
@@ -32,32 +29,35 @@ func getDynamoGraphDeployment(ctx context.Context, reader client.Reader, deploym
 
 	dgd := &v1beta1.DynamoGraphDeployment{}
 	if err := reader.Get(ctx, client.ObjectKey{Namespace: deployment.Namespace, Name: owner.Name}, dgd); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("cannot get DynamoGraphDeployment %q for LPXGraphDeployment: %w", owner.Name, err)
+		return nil, fmt.Errorf("get DynamoGraphDeployment %q for LPXGraphDeployment: %w", owner.Name, err)
 	}
 	if dgd.UID != owner.UID {
 		return nil, fmt.Errorf("DynamoGraphDeployment %q no longer has the referenced UID", owner.Name)
 	}
 
+	return dgd, nil
+}
+
+// hasDeliveredInput reports whether dgd is an active LPX source whose input
+// revision deployment has. dgd and deployment must be non-nil.
+func hasDeliveredInput(ctx context.Context, dgd *v1beta1.DynamoGraphDeployment, deployment *v1alpha1.LPXGraphDeployment) (bool, error) {
 	// Only an active LPX source authorizes publication; owner GC handles deletion.
 	if !dgd.DeletionTimestamp.IsZero() || !dgd.HasLPXComponent() {
-		return nil, nil
+		return false, nil
 	}
 
 	restartToken := dynamo.LPXRestartToken(dgd, deployment.Annotations[dynamo.LPXRestartAnnotation])
 	revision, err := dynamo.LPXInputRevision(dgd, restartToken)
 	if err != nil {
-		return nil, fmt.Errorf("compute DynamoGraphDeployment input revision: %w", err)
+		return false, fmt.Errorf("compute DynamoGraphDeployment input revision: %w", err)
 	}
 
 	if deployment.Spec.InputRevision != revision {
-		logger.V(4).Info("LPXDynamoGraphDeployment is outdated", "expectedRevision", revision, "inputRevision", deployment.Spec.InputRevision)
-		return nil, nil
+		log.FromContext(ctx).V(4).Info("LPXDynamoGraphDeployment is outdated", "expectedRevision", revision, "inputRevision", deployment.Spec.InputRevision)
+		return false, nil
 	}
 
-	return dgd, nil
+	return true, nil
 }
 
 // getPodCliqueSet returns the deployment's owned PCS, or nil when absent.
