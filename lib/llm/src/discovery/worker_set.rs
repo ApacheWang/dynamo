@@ -40,7 +40,10 @@ use dynamo_frontend_protocols::types::{
     },
 };
 use dynamo_model_card::model_card::ModelDeploymentCard;
-use dynamo_state_sync::load::{LoadThresholdHandle, RoutingLoadContext};
+use dynamo_state_sync::{
+    load::{LoadThresholdHandle, RoutingLoadContext},
+    runtime_configs::RuntimeConfigWatch,
+};
 
 type StreamingEngine<Req, Resp> = Arc<dyn AsyncEngine<SingleIn<Req>, ManyOut<Resp>, Error>>;
 
@@ -313,6 +316,8 @@ pub struct WorkerSet {
     /// None for in-process models (http/grpc) which don't have a discovery client.
     instance_count_rx: Option<watch::Receiver<Vec<u64>>>,
 
+    runtime_configs: Option<RuntimeConfigWatch>,
+
     /// Cancels background work created while materializing this WorkerSet.
     lifecycle_cancellation: Option<CancellationToken>,
 
@@ -362,6 +367,7 @@ impl WorkerSet {
             prefill_router: None,
             encoder_router: None,
             instance_count_rx: None,
+            runtime_configs: None,
             lifecycle_cancellation: None,
             allocator_trim: None,
             allocator_trim_wrapped: false,
@@ -403,7 +409,7 @@ impl WorkerSet {
         self.topology_target.as_ref()
     }
 
-    pub(super) fn allows_image_omission(&self) -> bool {
+    pub(crate) fn allows_image_omission(&self) -> bool {
         self.excludes_images
             && self
                 .prefill_router
@@ -619,6 +625,14 @@ impl WorkerSet {
         self.instance_count_rx = Some(rx);
     }
 
+    pub(crate) fn set_runtime_config_watcher(&mut self, rx: RuntimeConfigWatch) {
+        self.runtime_configs = Some(rx);
+    }
+
+    pub(crate) fn runtime_configs(&self) -> Option<&RuntimeConfigWatch> {
+        self.runtime_configs.as_ref()
+    }
+
     pub(crate) fn decision_admissions(&self) -> Option<&watch::Receiver<Vec<u64>>> {
         self.topology_target
             .as_ref()
@@ -737,6 +751,7 @@ impl WorkerSet {
             prefill_router: self.prefill_router.clone(),
             encoder_router: self.encoder_router.clone(),
             instance_count_rx: self.instance_count_rx.clone(),
+            runtime_configs: self.runtime_configs.clone(),
             lifecycle_cancellation: self
                 .lifecycle_cancellation
                 .as_ref()

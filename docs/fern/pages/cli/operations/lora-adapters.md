@@ -50,6 +50,14 @@ See the [feature support matrix](../../reference/general/compatibility.mdx#featu
   </Accordion>
 </AccordionGroup>
 
+## Request-Time Resolution
+
+Request-time adapter resolution is a separate opt-in from the explicit load/unload APIs below. It requires `DYN_LORA_RUNTIME_LOAD_ENABLED=true` and workers implementing runtime-LoRA protocol version 2. Frontend support alone does not install a resolver plugin or enable an unsupported backend or disaggregated topology. See the [runtime LoRA RFC](https://github.com/ai-dynamo/dynamo/issues/15018) for the worker plugin and capability contract.
+
+The frontend accepts `<base-model>|<opaque-source>` or a bare opaque source when exactly one canonical base is committed. It splits only the explicit base delimiter; scheme and provider validation belong to the worker. Exact registered names and aliases take precedence. A bare typo is consequently treated as a source: it can return a resolver rejection, a retryable capability-unavailable 503, an unsupported-surface 400, or a base-model-required 400 when zero or multiple bases exist. Use the explicit base form when that distinction matters. Client responses retain the requested model; routing and metric labels use the canonical base.
+
+Runtime streaming waits for the first data or error event before committing success. Only the first 16 leading annotations are buffered; overflow loading annotations are dropped without failing the request or committing early. `DYN_LORA_RESOLVE_TIMEOUT_SECONDS` bounds worker resolution, not the full engine load and first-token path. Configure client and ingress deadlines for that complete cold path. The optional `DYN_HTTP_BACKEND_STREAM_TIMEOUT_SECS` also arms the transport inactivity timer from dispatch, including the wait for the first response item during resolution and loading. Its expiry produces a response timeout and quarantines the worker; size it above the longest expected silent cold-load gap. The HTTP body monitor uses the same setting after preflight. The frontend warns when this timer is configured alongside runtime loading. Existing worker fault handling is unchanged, so resolver errors classified as deadline/response timeouts can also quarantine the worker. Do not assume progress annotations extend deadlines.
+
 ## Serve a LoRA Adapter
 
 The following Kubernetes and local workflows use vLLM. For the aggregated SGLang workflow, see [Serve a LoRA Adapter with SGLang](#serve-a-lora-adapter-with-sglang).

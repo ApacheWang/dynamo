@@ -11,7 +11,7 @@ pub(crate) use model::{
 };
 
 mod model_manager;
-pub(crate) use model_manager::CommittedDiscoveryGroup;
+pub(crate) use model_manager::{CommittedCatalog, CommittedDiscoveryGroup};
 pub(crate) mod router_policy;
 pub use model_manager::{ModelManager, ModelManagerError, UNKNOWN_METRIC_MODEL};
 

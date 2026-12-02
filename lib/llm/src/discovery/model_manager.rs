@@ -86,10 +86,10 @@ pub enum ModelManagerError {
 pub const UNKNOWN_METRIC_MODEL: &str = "unknown_model";
 
 #[derive(Default)]
-struct CommittedCatalog {
-    models: Arc<HashMap<String, Arc<Model>>>,
+pub(crate) struct CommittedCatalog {
+    pub(crate) models: Arc<HashMap<String, Arc<Model>>>,
     cards: Arc<HashMap<String, Arc<ModelDeploymentCard>>>,
-    aliases: Arc<HashMap<String, String>>,
+    pub(crate) aliases: Arc<HashMap<String, String>>,
 }
 
 pub(crate) struct CommittedDiscoveryGroup {
@@ -308,6 +308,10 @@ impl ModelManager {
 
     pub(crate) fn get_committed_model(&self, model_name: &str) -> Option<Arc<Model>> {
         self.catalog.load().models.get(model_name).cloned()
+    }
+
+    pub(crate) fn catalog_snapshot(&self) -> Arc<CommittedCatalog> {
+        self.catalog.load_full()
     }
 
     /// Committed primary models with their aliases, sorted by name.

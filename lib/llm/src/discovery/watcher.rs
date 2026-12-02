@@ -506,6 +506,8 @@ impl ModelWatcher {
             excludes_images: spec.excludes_images,
         });
         worker_set.set_instance_watcher(instance_watcher);
+        crate::lora::catalog::attach_runtime_configs(&mut worker_set, &self.manager, &endpoint)
+            .await?;
 
         // A surface-less Encode worker is reached only through EncoderRouter.
         // Register it for serving readiness, publish its endpoint to any
