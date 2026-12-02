@@ -24,7 +24,10 @@ use dynamo_worker_selection::host::ConditionalDisaggPolicy;
 use futures::stream::{self, StreamExt};
 
 use crate::{
-    discovery::{ModelManager, RouterTargetState, WorkerSetTarget, WorkerSetTargetId},
+    discovery::{
+        CommittedWorkerSetTarget, ModelManager, RouterTargetState, WorkerSetTarget,
+        WorkerSetTargetId,
+    },
     kv_router::{RoutingHost, SelectionPolicySource, routing_host::PrefillDispatch},
     session_affinity::{AffinityTarget, SessionAffinityMode},
 };
@@ -363,6 +366,16 @@ pub(crate) trait PrefillRouterLifecycle: Send + Sync {
         inspect(RouterTargetState::Pending)
     }
 
+    /// Whether the active hop can dispatch to the named prefill instance or to any
+    /// instance in the target when the controller is checking a decode worker.
+    fn has_prepared_prefill(
+        &self,
+        _target: &CommittedWorkerSetTarget,
+        _worker_id: Option<u64>,
+    ) -> bool {
+        false
+    }
+
     /// Whether the prefill hop of this router is bound to the group, whatever the state of
     /// its binding.
     fn targets_group(&self, group_id: &str, endpoint: &EndpointId) -> bool;
@@ -393,6 +406,28 @@ impl PrefillRouterLifecycle for PrefillRouter {
             Some(target_tx) => inspect(RouterTargetState::Active(target_tx.borrow().as_ref())),
             None => inspect(RouterTargetState::Active(None)),
         }
+    }
+
+    fn has_prepared_prefill(
+        &self,
+        target: &CommittedWorkerSetTarget,
+        worker_id: Option<u64>,
+    ) -> bool {
+        let current = self.target.lock();
+        if self.cancel_token.is_cancelled()
+            || self.lifecycle_state() != PrefillLifecycleState::Active
+        {
+            return false;
+        }
+        self.binding.load().as_ref().is_some_and(|binding| {
+            current.as_ref() == Some(&binding.target_id)
+                && matches!(
+                    &binding.target_id,
+                    WorkerSetTargetId::Committed { group, generation }
+                        if group == &target.group && *generation == target.generation,
+                )
+                && binding.router.has_dispatchable_worker(worker_id)
+        })
     }
 
     fn targets_group(&self, group_id: &str, endpoint: &EndpointId) -> bool {

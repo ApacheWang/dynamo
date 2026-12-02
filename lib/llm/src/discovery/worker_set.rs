@@ -644,6 +644,34 @@ impl WorkerSet {
         }
     }
 
+    pub(super) fn has_admitted_worker(&self, worker_id: u64) -> bool {
+        self.topology_target.as_ref().is_some_and(|target| {
+            target.admitted_ids.has_changed().is_ok()
+                && target.admitted_ids.borrow().contains(&worker_id)
+        })
+    }
+
+    pub(super) fn has_live_dispatchable_worker(&self, worker_id: Option<u64>) -> bool {
+        let (Some(target), Some(dispatch)) = (&self.topology_target, &self.dispatch_rx) else {
+            return false;
+        };
+        if self
+            .lifecycle_cancellation
+            .as_ref()
+            .is_some_and(CancellationToken::is_cancelled)
+            || dispatch.has_changed().is_err()
+            || target.admitted_ids.has_changed().is_err()
+        {
+            return false;
+        }
+        let admitted = target.admitted_ids.borrow();
+        let dispatch = dispatch.borrow();
+        worker_id.map_or_else(
+            || admitted.iter().any(|id| dispatch.contains(*id)),
+            |id| admitted.contains(&id) && dispatch.contains(id),
+        )
+    }
+
     /// Whether this set follows discovered workers. Its engines then go through a routing
     /// host that checks the worker a request names. An in-process engine does not.
     pub(crate) fn is_discovered(&self) -> bool {
