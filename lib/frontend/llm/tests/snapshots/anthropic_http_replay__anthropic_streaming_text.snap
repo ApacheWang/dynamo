@@ -1,5 +1,5 @@
 ---
-source: lib/llm/tests/anthropic_http_replay.rs
+source: lib/frontend/llm/tests/anthropic_http_replay.rs
 expression: "canonicalize(serde_json::to_value(events).unwrap())"
 ---
 [

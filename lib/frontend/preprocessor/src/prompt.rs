@@ -721,7 +721,7 @@ mod tests {
         use serde_json::json;
 
         let template = include_str!(
-            "../../frontend-protocols/tests/data/muse_spark_open_deferred_tools.jinja"
+            "../../protocols/tests/data/muse_spark_open_deferred_tools.jinja"
         );
         let config: ChatTemplate =
             serde_json::from_value(json!({"chat_template": template})).unwrap();

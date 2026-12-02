@@ -401,7 +401,7 @@ planner:
 sidecar_trtllm_image:
   # PR CI runs nightly resolver/harness CPU tests; GPU cases run in nightly CI.
   - 'lib/sidecar/trtllm/ci/**'
-  - 'lib/llm/tests/data/media/triangle_240p_10.mp4'
+  - 'lib/frontend/llm/tests/data/media/triangle_240p_10.mp4'
   - '.github/actions/changed-files/**'
   - '.github/filters.yaml'
   - '.github/workflows/pr.yaml'
@@ -522,7 +522,7 @@ rust:
   - '**/Cargo.lock'
   - 'deny.toml'
   # Compiled into the native OpenAPI serializer/deserializer tests.
-  - 'lib/llm/tests/fixtures/openapi/*.json'
+  - 'lib/frontend/llm/tests/fixtures/openapi/*.json'
   # Sidecar protobuf contracts are compiled by crate build scripts and need the
   # same workspace checks as sidecar Rust sources.
   - 'lib/sidecar/**/*.proto'

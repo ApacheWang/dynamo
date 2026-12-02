@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-const PROTO_DIR: &str = "../../llm/src/grpc/protos";
+const PROTO_DIR: &str = "../../frontend/llm/src/grpc/protos";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={PROTO_DIR}");

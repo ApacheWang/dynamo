@@ -915,7 +915,7 @@ mod tests {
         .unwrap();
         let mut request: NvCreateChatCompletionRequest = response.try_into().unwrap();
         let config: ChatTemplate = serde_json::from_value(json!({
-            "chat_template": include_str!("../../frontend-protocols/tests/data/muse_spark_open_deferred_tools.jinja")
+            "chat_template": include_str!("../../protocols/tests/data/muse_spark_open_deferred_tools.jinja")
         }))
         .unwrap();
         let PromptFormatter::OAI(formatter) =

@@ -14,5 +14,5 @@ pub mod http;
 pub mod utils;
 
 #[cfg(test)]
-#[path = "../../runtime/src/test_utils.rs"]
+#[path = "../../../runtime/src/test_utils.rs"]
 mod test_utils;

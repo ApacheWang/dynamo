@@ -4,7 +4,7 @@
 
 ## Rules
 
-- Card fields cross the discovery wire between frontends and workers, so the N-2 rules in [`lib/llm/AGENTS.md`](../llm/AGENTS.md#n-2-worker--frontend-compatibility) apply in both directions. Keep serde compatibility tests next to the type and read `src/local_model/AGENTS.md` before changing `ModelRuntimeConfig`.
+- Card fields cross the discovery wire between frontends and workers, so the N-2 rules in [`lib/llm/AGENTS.md`](../frontend/llm/AGENTS.md#n-2-worker--frontend-compatibility) apply in both directions. Keep serde compatibility tests next to the type and read `src/local_model/AGENTS.md` before changing `ModelRuntimeConfig`.
 - Tests read fixtures under `lib/llm/tests/data/sample-models`.
 
 ## Test

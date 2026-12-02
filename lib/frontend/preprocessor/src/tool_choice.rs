@@ -1750,7 +1750,7 @@ mod tests {
     #[test]
     fn muse_spark_named_deferred_chat_prompt_includes_parameter_schema() {
         let source = include_str!(
-            "../../frontend-protocols/tests/data/muse_spark_open_deferred_tools.jinja"
+            "../../protocols/tests/data/muse_spark_open_deferred_tools.jinja"
         );
         let template = serde_json::from_value(json!({"chat_template": source})).unwrap();
         let dynamo_renderer::PromptFormatter::OAI(formatter) =

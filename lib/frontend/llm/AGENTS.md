@@ -6,7 +6,7 @@
 
 Before changing request or response fields, validation, preprocessing, backend translation, or
 response projection, read the
-[protocol field handling contract](../../docs/fern/pages/developer-guide/knowledge-base/modular-components/frontend/protocol-field-handling.md).
+[protocol field handling contract](../../../docs/fern/pages/developer-guide/knowledge-base/modular-components/frontend/protocol-field-handling.md).
 Identify every semantic owner and preserve the field's documented end-to-end behavior.
 
 # N-2 Worker / Frontend Compatibility
@@ -76,7 +76,7 @@ do not carry compatibility branches forward indefinitely.
 
 # Frontend Serving-Load Metrics
 
-The frontend's request metrics live in `dynamo-metrics`; their rules are in [`../metrics/AGENTS.md`](../metrics/AGENTS.md). This crate adapts model cards and discovery into those metrics (`http/service/metrics.rs`) and publishes the frame they build for the Pool Relay's `SubscribeServingLoad` (`frontend_load.rs`).
+The frontend's request metrics live in `dynamo-metrics`; their rules are in [`../metrics/AGENTS.md`](../../metrics/AGENTS.md). This crate adapts model cards and discovery into those metrics (`http/service/metrics.rs`) and publishes the frame they build for the Pool Relay's `SubscribeServingLoad` (`frontend_load.rs`).
 
 ## Decision Cleanup Diagnostics
 

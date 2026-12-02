@@ -1950,7 +1950,7 @@ mod tests {
         let card = ModelDeploymentCard::load_from_disk(
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../../lib/llm/tests/data/sample-models/TinyLlama_v1.1"
+                "/../../../lib/frontend/llm/tests/data/sample-models/TinyLlama_v1.1"
             ),
             None,
         )
@@ -2156,7 +2156,7 @@ mod tests {
         let mdc = ModelDeploymentCard::load_from_disk(
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../../lib/llm/tests/data/sample-models/TinyLlama_v1.1"
+                "/../../../lib/frontend/llm/tests/data/sample-models/TinyLlama_v1.1"
             ),
             None,
         )
@@ -2244,7 +2244,7 @@ mod tests {
         let mdc = ModelDeploymentCard::load_from_disk(
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../../lib/llm/tests/data/sample-models/TinyLlama_v1.1"
+                "/../../../lib/frontend/llm/tests/data/sample-models/TinyLlama_v1.1"
             ),
             None,
         )
@@ -3083,7 +3083,7 @@ mod tests {
         let mdc = ModelDeploymentCard::load_from_disk(
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
-                "/../../../lib/llm/tests/data/sample-models/TinyLlama_v1.1"
+                "/../../../lib/frontend/llm/tests/data/sample-models/TinyLlama_v1.1"
             ),
             None,
         )

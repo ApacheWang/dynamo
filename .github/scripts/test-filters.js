@@ -61,7 +61,7 @@ function checkFilter(file, patterns) {
 // expectations: { filterName: expectedValue, ... }
 const testCases = [
   {
-    file: 'lib/llm/tests/data/media/triangle_240p_10.mp4',
+    file: 'lib/frontend/llm/tests/data/media/triangle_240p_10.mp4',
     expect: { sidecar_trtllm_image: true },
     desc: 'the video fixture triggers the nightly harness checksum tests'
   },
@@ -76,7 +76,7 @@ const testCases = [
     desc: 'PR workflow wiring runs the nightly resolver CPU tests'
   },
   {
-    file: 'lib/llm/src/lib.rs',
+    file: 'lib/frontend/llm/src/lib.rs',
     expect: { sidecar_trtllm_image: false },
     desc: 'unrelated Rust changes do not run resolver CPU tests'
   },
@@ -111,12 +111,12 @@ const testCases = [
     desc: 'artifact documentation alone avoids runtime builds'
   },
   {
-    file: 'lib/llm/tests/fixtures/openapi/requests.json',
+    file: 'lib/frontend/llm/tests/fixtures/openapi/requests.json',
     expect: { rust: true },
     desc: 'native request schema fixtures trigger Rust checks'
   },
   {
-    file: 'lib/llm/tests/fixtures/openapi/responses.json',
+    file: 'lib/frontend/llm/tests/fixtures/openapi/responses.json',
     expect: { rust: true },
     desc: 'native response schema fixtures trigger Rust checks'
   },

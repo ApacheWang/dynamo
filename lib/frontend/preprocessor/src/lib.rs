@@ -29,7 +29,7 @@ pub mod tool_choice;
 pub mod tools;
 
 #[cfg(test)]
-#[path = "../../runtime/src/test_utils.rs"]
+#[path = "../../../runtime/src/test_utils.rs"]
 mod test_utils;
 
 use anyhow::Context;
