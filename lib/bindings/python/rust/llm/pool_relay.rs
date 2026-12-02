@@ -331,7 +331,7 @@ impl PoolRelay {
                                     }))
                                 })
                             }),
-                        );
+                        )?;
                     }
                     Ok::<_, anyhow::Error>(relay)
                 })
