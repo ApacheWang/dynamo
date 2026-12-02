@@ -26,15 +26,29 @@ pub(crate) use dynamo_backend_common::error::{
 };
 pub(crate) use dynamo_sidecar_common::{cancelled, status_to_dynamo, stream_status_to_dynamo};
 
+use crate::convert::TokenIdsPrompt;
 use crate::proto as pb;
 use crate::proto::control_client::ControlClient;
-use crate::proto::inference_client::InferenceClient;
 
 /// Deadline for the one-shot `Control.Abort`, so a connected-but-unresponsive
 /// server cannot hang cancellation. Startup is bounded by the operator's
 /// `--grpc-startup-deadline-secs` instead.
 const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 const LOAD_RPC_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Open a `Generate` stream on `channel`: `InferenceClient::generate`, with the prompt's token
+/// ids written in one pass.
+pub async fn generate_stream(
+    channel: Channel,
+    request: tonic::Request<pb::GenerateRequest>,
+) -> Result<tonic::Response<tonic::Streaming<pb::GenerateResponse>>, tonic::Status> {
+    dynamo_sidecar_common::generate_stream::<TokenIdsPrompt, _>(
+        channel,
+        request,
+        "/openengine.v1.Inference/Generate",
+    )
+    .await
+}
 
 /// Media modalities confirmed by both OpenEngine capability signals.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,12 +141,6 @@ impl TrtllmClient {
         self.pool.next_channel()
     }
 
-    fn inference(&self) -> InferenceClient<Channel> {
-        InferenceClient::new(self.pool.next_channel())
-            .max_decoding_message_size(DEFAULT_MAX_GRPC_MESSAGE_SIZE)
-            .max_encoding_message_size(DEFAULT_MAX_GRPC_MESSAGE_SIZE)
-    }
-
     fn control(&self) -> ControlClient<Channel> {
         ControlClient::new(self.pool.next_channel())
             .max_decoding_message_size(DEFAULT_MAX_GRPC_MESSAGE_SIZE)
@@ -198,8 +206,7 @@ impl TrtllmClient {
                     .map_err(|_| invalid_argument("invalid affinity signature"))?,
             );
         }
-        self.inference()
-            .generate(rpc)
+        generate_stream(self.pool.next_channel(), rpc)
             .await
             .map(tonic::Response::into_inner)
             .map_err(|status| stream_status_to_dynamo("Generate", status))

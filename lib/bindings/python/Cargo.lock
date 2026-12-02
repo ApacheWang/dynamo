@@ -3087,11 +3087,14 @@ name = "dynamo-sidecar-common"
 version = "1.8.0"
 dependencies = [
  "anyhow",
+ "bytes",
  "clap",
  "dynamo-backend-common",
  "dynamo-runtime",
  "futures",
  "hyper-util",
+ "prost 0.13.5",
+ "prost 0.14.4",
  "prost-types 0.13.5",
  "prost-types 0.14.4",
  "serde_json",

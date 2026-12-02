@@ -1185,3 +1185,33 @@ fn prefill_result_on_a_non_decode_worker_is_rejected() {
         );
     }
 }
+
+#[test]
+fn the_prompt_codec_writes_the_message_prost_writes() {
+    use dynamo_sidecar_common::encode_prompt_request;
+    use pb::generate_request::Input;
+    use prost::Message;
+
+    // `sampling` follows the input (field 4); the codec writes the prompt last.
+    let token_ids = pb::GenerateRequest {
+        request_id: "request-1".to_string(),
+        input: Some(Input::TokenIds(pb::TokenIds {
+            ids: vec![1, 300, 70_000],
+        })),
+        sampling: Some(Default::default()),
+        ..Default::default()
+    };
+    let text = pb::GenerateRequest {
+        input: Some(Input::Prompt("hello".to_string())),
+        ..token_ids.clone()
+    };
+    for request in [token_ids, text] {
+        let mut bytes = Vec::new();
+        encode_prompt_request::<TokenIdsPrompt>(request.clone(), &mut bytes);
+        assert_eq!(bytes.len(), request.encoded_len());
+        assert_eq!(
+            pb::GenerateRequest::decode(bytes.as_slice()).unwrap(),
+            request
+        );
+    }
+}

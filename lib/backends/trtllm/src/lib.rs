@@ -31,6 +31,10 @@ mod node;
 #[doc(hidden)]
 pub mod proto;
 
+/// The `Generate` call, exposed for the LPX engine, which sends the same
+/// `openengine.v1` request.
+#[doc(hidden)]
+pub use client::generate_stream;
 /// The transport types of [`TrtllmEngineOptions`].
 pub use dynamo_sidecar_common::{GrpcEndpoint, GrpcTransportConfig};
 pub use engine::{TrtllmEngine, TrtllmEngineOptions};

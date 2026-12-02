@@ -10,6 +10,8 @@ mod args;
 mod endpoint;
 mod error;
 mod json;
+mod packed_ids;
+mod prompt_codec;
 mod run;
 mod transport;
 
@@ -25,6 +27,15 @@ pub mod v14 {
 
     // Keep connection policy identical across Tonic versions.
     include!("transport.rs");
+
+    // The generate codec for this tonic and prost.
+    mod prompt_codec {
+        use prost_v14 as prost;
+        use tonic_v14 as tonic;
+
+        include!("prompt_codec.rs");
+    }
+    pub use prompt_codec::{PromptField, encode_prompt_request, generate_stream};
 }
 
 pub use args::{GrpcTransportArgs, GrpcTransportConfig, SidecarArgs};
@@ -36,6 +47,7 @@ pub use error::{
 pub use json::{json_to_struct, struct_to_json};
 #[cfg(feature = "tonic-v14")]
 pub use json::{json_to_struct_v14, struct_to_json_v14};
+pub use prompt_codec::{PromptField, encode_prompt_request, generate_stream};
 pub use transport::{
     DEFAULT_MAX_GRPC_MESSAGE_SIZE, GrpcChannelPool, format_error_chain, startup_deadline,
 };
