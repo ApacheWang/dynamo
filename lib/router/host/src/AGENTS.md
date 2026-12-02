@@ -120,4 +120,4 @@ The ingest and sync rules also cover:
 - Some ZMQ, event-plane, and replica-sync tests bind local ports and can fail inside a sandbox
   or in a full parallel run. Rerun a failing one alone before treating it as a regression.
 - End-to-end router tests are described in the
-  [router testing guide](../../../docs/fern/pages/developer-guide/knowledge-base/modular-components/router/router-testing.md).
+  [router testing guide](../../../../docs/fern/pages/developer-guide/knowledge-base/modular-components/router/router-testing.md).
