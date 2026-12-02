@@ -2827,6 +2827,7 @@ mod tests {
         use std::io::{Read, Seek, SeekFrom};
         use tracing::instrument::WithSubscriber;
 
+        let _interest_guard = crate::test_utils::tracing_interest_guard();
         const SECRET: &str = "opaque:///private-reference?token=private-token";
         let (client, rt) = options_test_client("test_fault_log_privacy").await;
         let instance_id = client.instance_ids()[0];
