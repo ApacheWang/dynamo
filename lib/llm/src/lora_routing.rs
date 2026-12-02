@@ -12,7 +12,6 @@ use dynamo_scheduler::host::{KvSchedulerError, RequestEligibilityRefresh, Routin
 use dynamo_worker_selection::host::HostedWorkerPicker;
 
 use crate::{
-    discovery::RuntimeConfigWatch,
     kv_router::hosted_request,
     lora::{
         LoraFilter,
@@ -21,6 +20,7 @@ use crate::{
 };
 use dynamo_frontend_protocols::worker::preprocessor::PreprocessedRequest;
 use dynamo_model_card::local_model::runtime_config::ModelRuntimeConfig;
+use dynamo_state_sync::runtime_configs::RuntimeConfigWatch;
 
 pub(crate) fn request_policy(request: &PreprocessedRequest) -> RequestPolicy {
     let version = request.routing.as_ref().and_then(|routing| {

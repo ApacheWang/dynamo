@@ -48,6 +48,8 @@ flowchart TB
     host --> metrics[Request metrics]
 ```
 
+The state a `RoutingHost` reads (the index, the slot-tracker replicas, worker load, KV event-source membership, per-worker runtime configs) is kept up to date by the crate `dynamo-state-sync` ([`lib/state-sync`](../../../state-sync/AGENTS.md)), which is below this one and imports neither this module nor `discovery`.
+
 The optional concrete `LoraHostedPolicy` selects a worker before dispatch and returns a typed `LoraDemandLease` for registered adapters. It intersects eligible workers with free capacity, keeps the lease in the request guard, and bounds transport fallback to those candidates. Requests without a LoRA selection continue through the usual affinity and occupancy paths. The KV path instead holds a concrete `LoraKvPolicy` and supplies a request-scoped eligibility refresh alongside selection; the scheduler's global availability provider carries no adapter label. The refresh rechecks current registration and placement without widening the caller's allowed or live worker sets.
 
 Normal `ModelManager` construction shares endpoint-scoped `LoraDemand` between the concrete policies and starts the LoRA-only peer feed independently of scheduler replica sync. The public `RoutingHostBuilder::lora((filter, estimator))` compatibility constructor provides local demand only and does not start a peer feed. Runtime-v2 adapters retain single-home routing and bypass the dynamic allocator and demand estimator; their resolver metadata lives in `RoutingHints.runtime_lora`, flattened to the unchanged worker-wire keys.
